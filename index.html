@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shashank Karnad — Terminal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --green: #39ff14;
+    --green-dim: #1a8c00;
+    --green-glow: rgba(57,255,20,0.15);
+    --green-faint: rgba(57,255,20,0.05);
+    --bg: #0a0a0a;
+    --red: #ff3030;
+    --cyan: #00ffff;
+    --amber: #ffb300;
+    --font: 'Share Tech Mono', 'Courier New', monospace;
+  }
+
+  html, body {
+    background: var(--bg);
+    color: var(--green);
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1.6;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  /* ── CRT scanlines ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.18) 2px,
+      rgba(0,0,0,0.18) 4px
+    );
+    pointer-events: none;
+    z-index: 9998;
+  }
+
+  /* ── CRT vignette ── */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(ellipse at center,
+      transparent 55%,
+      rgba(0,0,0,0.7) 100%
+    );
+    pointer-events: none;
+    z-index: 9997;
+  }
+
+  /* ── Screen flicker ── */
+  @keyframes flicker {
+    0%,100%   { opacity: 1; }
+    92%        { opacity: 1; }
+    93%        { opacity: 0.94; }
+    94%        { opacity: 1; }
+    96%        { opacity: 0.97; }
+    97%        { opacity: 1; }
+  }
+  #terminal-wrap {
+    animation: flicker 8s infinite;
+  }
+
+  /* ── Layout ── */
+  #terminal-wrap {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 0 12px;
+  }
+
+  /* ── Header bar ── */
+  #header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 0 6px;
+    border-bottom: 1px solid var(--green-dim);
+    flex-shrink: 0;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  #header-left { font-size: 12px; color: var(--green-dim); }
+  #header-left span { color: var(--green); }
+  #clock { font-size: 12px; color: var(--green); letter-spacing: 1px; }
+
+  /* ── Output area ── */
+  #output {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 0 8px;
+    scroll-behavior: smooth;
+  }
+  #output::-webkit-scrollbar { width: 6px; }
+  #output::-webkit-scrollbar-track { background: transparent; }
+  #output::-webkit-scrollbar-thumb { background: var(--green-dim); border-radius: 3px; }
+
+  /* ── Input row ── */
+  #input-row {
+    display: flex;
+    align-items: center;
+    padding: 8px 0 14px;
+    border-top: 1px solid var(--green-dim);
+    flex-shrink: 0;
+    gap: 6px;
+  }
+  #prompt-label {
+    color: var(--green);
+    white-space: nowrap;
+    text-shadow: 0 0 8px var(--green);
+  }
+  #cmd-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--green);
+    font-family: var(--font);
+    font-size: 14px;
+    caret-color: transparent;
+    text-shadow: 0 0 6px var(--green);
+  }
+  #cursor {
+    display: inline-block;
+    width: 9px;
+    height: 16px;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+    animation: blink 1s step-end infinite;
+    flex-shrink: 0;
+    vertical-align: middle;
+  }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+  /* ── Terminal lines ── */
+  .line {
+    display: block;
+    white-space: pre-wrap;
+    word-break: break-word;
+    line-height: 1.65;
+    text-shadow: 0 0 4px rgba(57,255,20,0.4);
+  }
+  .line.cmd { color: var(--green); text-shadow: 0 0 8px var(--green); }
+  .line.dim  { color: var(--green-dim); }
+  .line.info { color: var(--amber); text-shadow: 0 0 6px rgba(255,179,0,0.5); }
+  .line.err  { color: var(--red); text-shadow: 0 0 6px rgba(255,48,48,0.5); }
+  .line.blank { min-height: 1em; }
+  .line.section-head {
+    color: var(--green);
+    text-shadow: 0 0 10px var(--green), 0 0 20px rgba(57,255,20,0.4);
+  }
+
+  /* ── ASCII art portrait ── */
+  #ascii-art {
+    font-size: 10px;
+    line-height: 1.2;
+    color: var(--green);
+    text-shadow: 0 0 4px var(--green);
+    cursor: pointer;
+    display: inline-block;
+    transition: none;
+    user-select: none;
+  }
+  @keyframes glitch-red {
+    0%,100% { clip-path: inset(0 0 100% 0); transform: translate(0); }
+    10% { clip-path: inset(10% 0 60% 0); transform: translate(-3px, 1px); }
+    20% { clip-path: inset(40% 0 30% 0); transform: translate(3px, -1px); }
+    30% { clip-path: inset(70% 0 10% 0); transform: translate(-2px, 2px); }
+    40% { clip-path: inset(20% 0 50% 0); transform: translate(2px, -2px); }
+    50% { clip-path: inset(50% 0 20% 0); transform: translate(-1px, 1px); }
+    60% { clip-path: inset(80% 0 5% 0);  transform: translate(3px, 0); }
+    70% { clip-path: inset(5% 0 80% 0);  transform: translate(-3px, -1px); }
+    80% { clip-path: inset(35% 0 40% 0); transform: translate(1px, 2px); }
+    90% { clip-path: inset(60% 0 15% 0); transform: translate(-2px, -2px); }
+  }
+  #ascii-art-wrap { position: relative; display: inline-block; }
+  #ascii-art-wrap::before,
+  #ascii-art-wrap::after {
+    content: attr(data-text);
+    position: absolute;
+    top: 0; left: 0;
+    font-size: 10px;
+    line-height: 1.2;
+    font-family: var(--font);
+    white-space: pre;
+    opacity: 0;
+    pointer-events: none;
+  }
+  #ascii-art-wrap:hover::before {
+    color: var(--red);
+    opacity: 0.7;
+    animation: glitch-red 0.4s steps(1) infinite;
+    text-shadow: 0 0 4px var(--red);
+  }
+  #ascii-art-wrap:hover::after {
+    color: var(--cyan);
+    opacity: 0.7;
+    animation: glitch-red 0.4s steps(1) infinite reverse;
+    text-shadow: 0 0 4px var(--cyan);
+    transform: translate(4px, -2px);
+  }
+
+  /* ── Boot overlay ── */
+  #boot-overlay {
+    position: fixed;
+    inset: 0;
+    background: var(--bg);
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    font-family: var(--font);
+    font-size: 13px;
+    color: var(--green);
+  }
+  #boot-log {
+    width: min(600px, 90vw);
+    max-height: 80vh;
+    overflow: hidden;
+  }
+  .boot-line {
+    display: block;
+    opacity: 0;
+    animation: fade-in 0.05s forwards;
+    text-shadow: 0 0 6px rgba(57,255,20,0.5);
+  }
+  @keyframes fade-in { to { opacity:1 } }
+  #boot-overlay.done { animation: boot-out 0.4s forwards; }
+  @keyframes boot-out {
+    0%   { opacity:1; transform: scale(1); }
+    60%  { opacity:1; transform: scale(1.02); }
+    100% { opacity:0; transform: scale(0.97); pointer-events: none; }
+  }
+
+  /* ── Typing animation ── */
+  @keyframes type-reveal {
+    from { width: 0; }
+    to   { width: 100%; }
+  }
+
+  /* ── Link style ── */
+  .term-link {
+    color: var(--cyan);
+    text-decoration: underline;
+    cursor: pointer;
+    text-shadow: 0 0 6px var(--cyan);
+  }
+  .term-link:hover { color: var(--green); }
+
+  /* ── Project card ── */
+  .proj-card {
+    border: 1px solid var(--green-dim);
+    padding: 10px 14px;
+    margin: 6px 0;
+    box-shadow: 0 0 8px var(--green-faint), inset 0 0 6px var(--green-faint);
+    display: block;
+  }
+  .proj-title { color: var(--green); font-weight: bold; text-shadow: 0 0 8px var(--green); }
+  .proj-meta  { color: var(--green-dim); font-size: 12px; }
+  .proj-desc  { color: var(--green); margin-top: 4px; }
+
+  /* ── Horizontal rule ── */
+  .term-hr {
+    display: block;
+    border: none;
+    border-top: 1px solid var(--green-dim);
+    margin: 8px 0;
+    opacity: 0.5;
+  }
+
+  /* ── Mobile degraded mode ── */
+  @media (max-width: 600px) {
+    html, body { overflow: auto; font-size: 13px; }
+    #terminal-wrap { height: auto; min-height: 100vh; overflow: visible; }
+    #output { overflow: visible; flex: none; }
+    #input-row { position: sticky; bottom: 0; background: var(--bg); }
+    #ascii-art { font-size: 7px; }
+    #ascii-art-wrap::before, #ascii-art-wrap::after { font-size: 7px; }
+  }
+
+  /* ── Progress bar ── */
+  .progress-wrap { display: flex; align-items: center; gap: 8px; }
+  .progress-bar  { flex: 1; height: 8px; border: 1px solid var(--green-dim); position: relative; overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--green); box-shadow: 0 0 6px var(--green); transition: width 0.3s; }
+  .progress-pct  { font-size: 12px; color: var(--green-dim); min-width: 36px; text-align: right; }
+</style>
+</head>
+<body>
+
+<!-- ── Boot overlay ── -->
+<div id="boot-overlay">
+  <div id="boot-log"></div>
+</div>
+
+<!-- ── Main terminal ── -->
+<div id="terminal-wrap" style="display:none">
+  <div id="header">
+    <div id="header-left">
+      <span>shashank@portfolio</span>:~$ — <span>v1.0.0</span> &nbsp;|&nbsp; type <span>help</span> to begin
+    </div>
+    <div id="clock">--:--:-- AEDT</div>
+  </div>
+
+  <div id="output" role="log" aria-live="polite" aria-label="Terminal output"></div>
+
+  <div id="input-row">
+    <span id="prompt-label">shashank@portfolio:~$&nbsp;</span>
+    <input id="cmd-input" type="text" autocomplete="off" autocorrect="off"
+           autocapitalize="off" spellcheck="false" aria-label="Terminal input">
+    <span id="cursor"></span>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+/* ═══════════════════════════════════════════
+   DATA
+═══════════════════════════════════════════ */
+const ASCII_PORTRAIT = `
+    .--''''''''''''''''-.
+  .'    .-'''''-.        '.
+ /    .'  .---. '.    ,   \\
+|    /  ,'  _  '. \\   |   |
+|   |  /  ,' '. \\ \\  |   |
+|   | | |  | |  | ||  |   |
+|   |  \\  \\ | /  //  |   |
+|    \\  '. '-' .'  /  |   |
+ \\    '.   '---'  .'  ,  /
+  '.    '-._____.-' .'  .'
+    '-.____________.'  /
+       '.__________.  /
+         /  SHASHANK \\/
+        /   KARNAD    \\
+       '.______________'`.trim();
+
+const PROJECTS = [
+  {
+    title: "Energy Scenario Simulator",
+    duration: "13 weeks · 2025",
+    client: "Frazer-Nash Consultancy × University of Sydney",
+    desc: "Interactive visualisation tool for complex energy transition trade-offs. Helped stakeholders model competing policy scenarios across cost, emissions, and reliability axes."
+  },
+  {
+    title: "TeleQuest",
+    duration: "8 weeks · 2025",
+    client: "Self-initiated",
+    desc: "Virtual museum exploration app for discovering exhibits and cultural spaces globally. Designed for accessibility-first remote cultural engagement."
+  },
+  {
+    title: "Cura",
+    duration: "Ongoing",
+    client: "Thesis project",
+    desc: "Elder care management app for families, caregivers and doctors — monitor vitals, manage medications, and AI-powered health report analysis. Inspired by personal loss."
+  }
+];
+
+const EXPERIENCE = [
+  { role: "Product Designer", org: "Pereyan LLP", detail: "Led end-to-end UX design for a web platform — from discovery through to design system implementation." },
+  { role: "Master of Design (Design Innovation)", org: "University of Sydney", detail: "Graduated 2025. Focused on systems thinking, interaction design, and speculative futures." },
+  { role: "Bachelor of Design (Industrial Design)", org: "PES University, Bangalore", detail: "Foundation in form, function, human factors, and manufacturing constraints." }
+];
+
+const HELP_TEXT = [
+  ["section-head", "┌─ AVAILABLE COMMANDS ──────────────────────────────────┐"],
+  ["line",          "│                                                        │"],
+  ["line",          "│  help        —  show this help menu                    │"],
+  ["line",          "│  about       —  who I am and what I do                 │"],
+  ["line",          "│  projects    —  selected work                          │"],
+  ["line",          "│  experience  —  roles & education                      │"],
+  ["line",          "│  contact     —  get in touch                           │"],
+  ["line",          "│  clear       —  clear the terminal                     │"],
+  ["line",          "│                                                        │"],
+  ["dim",           "│  hint: some other commands may do something...         │"],
+  ["line",          "│                                                        │"],
+  ["section-head",  "└────────────────────────────────────────────────────────┘"],
+];
+
+/* ═══════════════════════════════════════════
+   BOOT SEQUENCE
+═══════════════════════════════════════════ */
+const BOOT_LINES = [
+  { text: "BIOS v2.4.1  Copyright (C) SK Systems", delay: 0 },
+  { text: "Checking memory... 640K OK", delay: 120 },
+  { text: "Detecting drives... [██████████] OK", delay: 240 },
+  { text: "", delay: 340 },
+  { text: "Loading PORTFOLIO OS v1.0 ...", delay: 420 },
+  { text: "  [OK] Mounting /proc/identity", delay: 560 },
+  { text: "  [OK] Initialising design-engine", delay: 700 },
+  { text: "  [OK] Loading project-manifest.json", delay: 840 },
+  { text: "  [OK] Calibrating phosphor display", delay: 980 },
+  { text: "  [OK] Applying CRT correction", delay: 1100 },
+  { text: "  [OK] Syncing timezone: Australia/Sydney", delay: 1220 },
+  { text: "", delay: 1360 },
+  { text: "System ready.", delay: 1480 },
+  { text: "", delay: 1580 },
+  { text: "  ███████╗██╗  ██╗", delay: 1660 },
+  { text: "  ██╔════╝██║ ██╔╝", delay: 1720 },
+  { text: "  ███████╗█████╔╝ ", delay: 1780 },
+  { text: "  ╚════██║██╔═██╗ ", delay: 1840 },
+  { text: "  ███████║██║  ██╗", delay: 1900 },
+  { text: "  ╚══════╝╚═╝  ╚═╝  SHASHANK KARNAD — PORTFOLIO", delay: 1960 },
+  { text: "", delay: 2060 },
+  { text: "  Product Designer · Sydney, Australia", delay: 2120 },
+  { text: "  \"I design usable software for complex problems\"", delay: 2200 },
+  { text: "", delay: 2300 },
+  { text: "Starting session...", delay: 2380 },
+];
+
+function runBoot() {
+  const log = document.getElementById('boot-log');
+  const overlay = document.getElementById('boot-overlay');
+  const wrap = document.getElementById('terminal-wrap');
+
+  const maxDelay = BOOT_LINES[BOOT_LINES.length - 1].delay;
+
+  BOOT_LINES.forEach(({ text, delay }) => {
+    setTimeout(() => {
+      const el = document.createElement('span');
+      el.className = 'boot-line';
+      el.textContent = text || ' ';
+      log.appendChild(el);
+      log.scrollTop = log.scrollHeight;
+    }, delay);
+  });
+
+  setTimeout(() => {
+    overlay.classList.add('done');
+    wrap.style.display = 'flex';
+    setTimeout(() => {
+      overlay.style.display = 'none';
+      printWelcome();
+      focusInput();
+    }, 400);
+  }, maxDelay + 600);
+}
+
+/* ═══════════════════════════════════════════
+   CLOCK
+═══════════════════════════════════════════ */
+function updateClock() {
+  const el = document.getElementById('clock');
+  const now = new Date().toLocaleTimeString('en-AU', {
+    timeZone: 'Australia/Sydney',
+    hour12: false,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit'
+  });
+  el.textContent = now + ' AEDT';
+}
+updateClock();
+setInterval(updateClock, 1000);
+
+/* ═══════════════════════════════════════════
+   OUTPUT ENGINE
+═══════════════════════════════════════════ */
+const output = document.getElementById('output');
+
+function printLine(text = '', cls = 'line', html = false) {
+  const el = document.createElement('span');
+  el.className = 'line ' + cls;
+  if (html) el.innerHTML = text;
+  else      el.textContent = text;
+  el.style.display = 'block';
+  output.appendChild(el);
+  return el;
+}
+
+function printBlank() { printLine('', 'blank'); }
+
+function scrollBottom() {
+  output.scrollTop = output.scrollHeight;
+}
+
+async function printLines(lines, baseDelay = 18) {
+  for (let i = 0; i < lines.length; i++) {
+    const [cls, text, html] = Array.isArray(lines[i])
+      ? [lines[i][0], lines[i][1], lines[i][2]]
+      : ['line', lines[i], false];
+    await delay(baseDelay);
+    printLine(text, cls, html);
+    scrollBottom();
+  }
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+/* ═══════════════════════════════════════════
+   WELCOME
+═══════════════════════════════════════════ */
+function printWelcome() {
+  printLine('Portfolio OS v1.0  —  shashank@portfolio:~', 'section-head');
+  printLine('Type  help  to see available commands.', 'dim');
+  printBlank();
+  scrollBottom();
+}
+
+/* ═══════════════════════════════════════════
+   COMMANDS
+═══════════════════════════════════════════ */
+const commands = {};
+
+commands.help = async () => {
+  printBlank();
+  await printLines(HELP_TEXT, 12);
+  printBlank();
+};
+
+commands.about = async () => {
+  printBlank();
+  printLine('[ ABOUT ]', 'section-head');
+  printBlank();
+
+  // ASCII art — line by line animated reveal
+  const lines = ASCII_PORTRAIT.split('\n');
+  const wrap = document.createElement('div');
+  wrap.id = 'ascii-art-wrap';
+  wrap.setAttribute('data-text', ASCII_PORTRAIT);
+  const pre = document.createElement('pre');
+  pre.id = 'ascii-art';
+  pre.textContent = '';
+  wrap.appendChild(pre);
+  output.appendChild(wrap);
+  scrollBottom();
+
+  for (const ln of lines) {
+    await delay(28);
+    pre.textContent += ln + '\n';
+    scrollBottom();
+  }
+
+  printBlank();
+
+  const bioLines = [
+    ["line",      "  NAME      Shashank Karnad"],
+    ["line",      "  ROLE      Product Designer"],
+    ["line",      "  LOCATION  Sydney, Australia  (GMT+11)"],
+    ["blank",     ""],
+    ["line",      "  BIO"],
+    ["dim",       "  I'm a product designer with a background in industrial design,"],
+    ["dim",       "  currently based in Sydney. I like working on problems where the"],
+    ["dim",       "  stakes are real — health, energy, infrastructure — and I care a"],
+    ["dim",       "  lot about making complex systems feel approachable."],
+    ["dim",       "  Recently graduated from USyd and open to new roles."],
+    ["blank",     ""],
+    ["dim",       "  Skills: UX Research · Interaction Design · Systems Thinking"],
+    ["dim",       "         Figma · Prototyping · Design Systems · Service Design"],
+  ];
+  await printLines(bioLines, 20);
+  printBlank();
+};
+
+commands.projects = async () => {
+  printBlank();
+  printLine('[ PROJECTS ]', 'section-head');
+  printBlank();
+
+  for (let i = 0; i < PROJECTS.length; i++) {
+    const p = PROJECTS[i];
+    await delay(30);
+    const card = document.createElement('div');
+    card.className = 'proj-card line';
+    card.innerHTML = `
+      <span class="proj-title">0${i + 1}. ${escHtml(p.title)}</span>
+      <span class="proj-meta">    ${escHtml(p.duration)}  ·  ${escHtml(p.client)}</span>
+      <span class="proj-desc">    ${escHtml(p.desc)}</span>
+    `;
+    output.appendChild(card);
+    scrollBottom();
+    await delay(60);
+  }
+  printBlank();
+};
+
+commands.experience = async () => {
+  printBlank();
+  printLine('[ EXPERIENCE & EDUCATION ]', 'section-head');
+  printBlank();
+
+  for (const e of EXPERIENCE) {
+    await delay(30);
+    printLine(`  ▸ ${e.role}`, 'line');
+    printLine(`    ${e.org}`, 'dim');
+    printLine(`    ${e.detail}`, 'dim');
+    printBlank();
+    scrollBottom();
+    await delay(40);
+  }
+};
+
+commands.contact = async () => {
+  printBlank();
+  printLine('[ CONTACT ]', 'section-head');
+  printBlank();
+  const rows = [
+    ["line", `  EMAIL     <a class="term-link" href="mailto:shashankkarnad07@gmail.com">shashankkarnad07@gmail.com</a>`, true],
+    ["line", `  LINKEDIN  <a class="term-link" href="https://linkedin.com/in/shashankkarnad" target="_blank" rel="noopener">linkedin.com/in/shashankkarnad</a>`, true],
+    ["line", `  TWITTER   <a class="term-link" href="https://twitter.com/Shashank" target="_blank" rel="noopener">@Shashank</a>`, true],
+    ["blank", ""],
+    ["dim",  "  Open to full-time product design roles."],
+    ["dim",  "  Happy to chat about design, systems, or speculative tech."],
+  ];
+  for (const [cls, text, isHtml] of rows) {
+    await delay(22);
+    printLine(text, cls, isHtml);
+    scrollBottom();
+  }
+  printBlank();
+};
+
+commands.clear = () => {
+  output.innerHTML = '';
+  printWelcome();
+};
+
+/* ── Easter eggs ── */
+const EASTER_EGGS = {
+  'sudo hire-me': async () => {
+    printBlank();
+    printLine('[sudo] password for recruiter: ********', 'dim');
+    await delay(700);
+    printLine('Authenticating...', 'dim');
+    await delay(900);
+    printLine('✓ Access granted.', 'line');
+    await delay(300);
+    printBlank();
+    printLine('  DEPLOYING: shashank-karnad.hire()', 'section-head');
+    printBlank();
+    await printLines([
+      ["dim",  "  Candidate:  Shashank Karnad"],
+      ["dim",  "  Role:       Product Designer"],
+      ["dim",  "  Status:     Available for work"],
+      ["dim",  "  Timezone:   Sydney (can align with most zones)"],
+      ["blank",""],
+      ["line", `  Send your offer to: <a class="term-link" href="mailto:shashankkarnad07@gmail.com">shashankkarnad07@gmail.com</a>`],
+    ], 25, true);
+    printBlank();
+    const bar = document.createElement('div');
+    bar.className = 'progress-wrap line';
+    const bwrap = document.createElement('div');
+    bwrap.className = 'progress-bar';
+    const fill = document.createElement('div');
+    fill.className = 'progress-fill';
+    fill.style.width = '0%';
+    const pct = document.createElement('span');
+    pct.className = 'progress-pct';
+    pct.textContent = '0%';
+    bwrap.appendChild(fill);
+    bar.appendChild(document.createTextNode('  Enthusiasm: '));
+    bar.appendChild(bwrap);
+    bar.appendChild(pct);
+    output.appendChild(bar);
+    scrollBottom();
+    for (let i = 0; i <= 100; i += 2) {
+      await delay(18);
+      fill.style.width = i + '%';
+      pct.textContent = i + '%';
+    }
+    await delay(300);
+    printBlank();
+    printLine('  100% ready to ship great work.', 'section-head');
+    printBlank();
+  },
+
+  'ls': async () => {
+    await printLines([
+      ["dim",  "  about.txt     projects/     experience.log"],
+      ["dim",  "  contact.vcf   readme.md     .hidden_potential"],
+    ], 15);
+    printBlank();
+  },
+
+  'whoami': async () => {
+    printLine('  shashank — product designer, problem solver, Sydney-based', 'line');
+    printBlank();
+  },
+
+  'pwd': async () => {
+    printLine('  /home/shashank/portfolio', 'dim');
+    printBlank();
+  },
+
+  'uname -a': async () => {
+    printLine('  PortfolioOS 1.0 #design SMP PREEMPT Shashank-Karnad x86_64 GNU/Design', 'dim');
+    printBlank();
+  },
+
+  'cat readme.md': async () => {
+    await printLines([
+      ["section-head", "  # Shashank Karnad — Portfolio"],
+      ["blank", ""],
+      ["dim",  "  A terminal-style portfolio built with pure HTML/CSS/JS."],
+      ["dim",  "  No frameworks. No dependencies. Just craft."],
+      ["blank", ""],
+      ["dim",  "  Commands: help | about | projects | experience | contact | clear"],
+    ], 18);
+    printBlank();
+  },
+
+  'rm -rf /': async () => {
+    printLine('  Permission denied. (nice try)', 'err');
+    printBlank();
+  },
+
+  'exit': async () => {
+    printLine('  There is no escaping good design.', 'dim');
+    printBlank();
+  },
+
+  'hello': async () => {
+    printLine('  Hello! Type help to get started.', 'line');
+    printBlank();
+  },
+
+  'date': async () => {
+    const d = new Date().toLocaleString('en-AU', { timeZone: 'Australia/Sydney' });
+    printLine('  ' + d + ' (Sydney time)', 'dim');
+    printBlank();
+  },
+};
+
+/* ═══════════════════════════════════════════
+   INPUT HANDLER
+═══════════════════════════════════════════ */
+const input = document.getElementById('cmd-input');
+let history = [];
+let histIdx = -1;
+let busy = false;
+
+function focusInput() { input.focus(); }
+document.getElementById('terminal-wrap').addEventListener('click', focusInput);
+
+function escHtml(s) {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+async function handleCommand(raw) {
+  const cmd = raw.trim().toLowerCase();
+  if (!cmd) return;
+
+  if (busy) return;
+  busy = true;
+
+  // Echo the command
+  printLine(`shashank@portfolio:~$ ${raw}`, 'cmd');
+
+  // History
+  if (history[0] !== raw) history.unshift(raw);
+  if (history.length > 50) history.pop();
+  histIdx = -1;
+
+  // Match
+  if (commands[cmd]) {
+    await commands[cmd]();
+  } else if (EASTER_EGGS[cmd]) {
+    await EASTER_EGGS[cmd]();
+  } else {
+    printLine(`  command not found: ${escHtml(cmd)}  (try 'help')`, 'err');
+    printBlank();
+  }
+
+  scrollBottom();
+  busy = false;
+}
+
+input.addEventListener('keydown', async (e) => {
+  if (e.key === 'Enter') {
+    const val = input.value;
+    input.value = '';
+    await handleCommand(val);
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (histIdx < history.length - 1) {
+      histIdx++;
+      input.value = history[histIdx];
+    }
+  } else if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    if (histIdx > 0) {
+      histIdx--;
+      input.value = history[histIdx];
+    } else {
+      histIdx = -1;
+      input.value = '';
+    }
+  } else if (e.key === 'Tab') {
+    e.preventDefault();
+    // Tab-complete
+    const partial = input.value.trim().toLowerCase();
+    const all = [...Object.keys(commands), ...Object.keys(EASTER_EGGS)];
+    const matches = all.filter(c => c.startsWith(partial) && c !== partial);
+    if (matches.length === 1) {
+      input.value = matches[0];
+    } else if (matches.length > 1) {
+      printLine(`shashank@portfolio:~$ ${input.value}`, 'cmd');
+      printLine('  ' + matches.join('   '), 'dim');
+      scrollBottom();
+    }
+  } else if (e.ctrlKey && e.key === 'l') {
+    e.preventDefault();
+    commands.clear();
+  } else if (e.ctrlKey && e.key === 'c') {
+    e.preventDefault();
+    printLine(`shashank@portfolio:~$ ${input.value}  ^C`, 'dim');
+    input.value = '';
+    histIdx = -1;
+  }
+});
+
+/* ═══════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════ */
+runBoot();
+</script>
+</body>
+</html>
