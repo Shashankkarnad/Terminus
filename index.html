@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CheckDue VIC</title>
+  <meta name="description" content="Track gas, electrical and smoke alarm safety checks for your Victorian rental. Add every due date to your calendar in two minutes.">
+  <link rel="stylesheet" href="style.css">
+  <script src="config.js"></script>
+  <script src="common.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="./">CheckDue <span>VIC</span></a>
+      <nav><a href="#pricing">Pricing</a><a href="app.html">Open the tracker</a></nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <h1>Never miss a rental safety check in Victoria.</h1>
+    <p class="lead">Self-manage a rental? Enter your last gas, electrical and smoke alarm checks once. CheckDue shows what's overdue, puts every due date in your calendar with reminders, and keeps the records you must produce on request.</p>
+    <div class="row">
+      <a class="btn" href="app.html" onclick="checkdueEvent('cta-try')">Try it free, no sign-up</a>
+      <a class="btn secondary" href="#pricing">Pro: A$29/year</a>
+    </div>
+    <p class="small muted">Your property data stays in your browser. Nothing is uploaded.</p>
+
+    <h2>What Victorian rental providers have to do</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>Gas safety check, every 2 years</h3>
+        <p class="small">By a licensed or registered gasfitter with the Type A appliance servicing endorsement, for agreements entered into on or after 29 March 2021.</p>
+      </div>
+      <div class="card">
+        <h3>Electrical safety check, every 2 years</h3>
+        <p class="small">By a licensed electrician, on the same rules for agreements from 29 March 2021.</p>
+      </div>
+      <div class="card">
+        <h3>Smoke alarms, at least yearly</h3>
+        <p class="small">Checked to make sure they're installed and working.</p>
+      </div>
+      <div class="card">
+        <h3>Keep the records</h3>
+        <p class="small">Who did the check, their licence or registration number, the date and any outstanding recommendations. If the renter asks, you have to tell them the date of the last check in writing.</p>
+      </div>
+    </div>
+    <p class="small muted">Summary only, not legal advice. Check the rules for your agreement with <a href="https://www.consumer.vic.gov.au/housing/renting/repairs-alterations-safety-and-pets/gas-electrical-and-water-safety-standards/rental-providers-gas-and-electrical-safety">Consumer Affairs Victoria</a> and <a href="https://www.energysafe.vic.gov.au/community-safety/energy-safety-guides/home-safety/tenants-and-renting-laws">Energy Safe Victoria</a>.</p>
+
+    <h2>How it works</h2>
+    <ol>
+      <li>Add a property and the date of each last check.</li>
+      <li>See at a glance what's overdue, due in the next 60 days, or fine.</li>
+      <li>Download one calendar file. Every due date lands in Google, Apple or Outlook calendar, with alerts 30 days and 7 days before.</li>
+    </ol>
+
+    <h2 id="pricing">Pricing</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>Free</h3>
+        <div class="price">A$0</div>
+        <ul class="ticks small">
+          <li>1 property</li>
+          <li>Due-date dashboard</li>
+          <li>Calendar file with reminders</li>
+        </ul>
+        <a class="btn secondary" href="app.html">Start free</a>
+      </div>
+      <div class="card">
+        <h3>Pro</h3>
+        <div class="price">A$29<span class="small muted"> / year</span></div>
+        <ul class="ticks small">
+          <li>Unlimited properties</li>
+          <li>Printable safety-check record for each property</li>
+          <li>Backup and CSV export</li>
+          <li>Cancel any time in Stripe</li>
+        </ul>
+        <button class="btn" onclick="checkdueBuy()">Get Pro</button>
+      </div>
+    </div>
+
+    <h2 id="waitlist">Want email reminders?</h2>
+    <p>Email and SMS reminders aren't built yet. Leave your email and I'll tell you when they are. That's the only thing I'll send.</p>
+    <form id="waitlist" class="card" style="max-width:520px">
+      <label for="wl-email">Email</label>
+      <input id="wl-email" name="email" type="email" required autocomplete="email">
+      <label for="wl-count">How many Victorian rentals do you self-manage?</label>
+      <select id="wl-count" name="properties">
+        <option value="1">1</option><option value="2-3">2–3</option><option value="4-10">4–10</option><option value="10+">More than 10</option>
+      </select>
+      <label class="check-label"><input type="checkbox" name="consent" required> I agree to receive emails from CheckDue about this product. I can unsubscribe any time.</label>
+      <div class="row" style="margin-top:12px"><button class="btn" type="submit">Join the waitlist</button></div>
+      <p id="wl-msg" class="small" role="status"></p>
+    </form>
+
+    <h2>FAQ</h2>
+    <p><strong>Where's my data stored?</strong> Only in this browser, on this device. Use Pro backup to move it. The waitlist is the only place an email address is collected; see the <a href="privacy.html">privacy notice</a>.</p>
+    <p><strong>Does this book the gasfitter or electrician?</strong> No. It tells you when a check is due and keeps the record. You book your own tradie.</p>
+    <p><strong>Other states?</strong> Victoria only for now.</p>
+  </main>
+
+  <footer class="wrap small muted">
+    CheckDue VIC is an independent tool, not affiliated with any government agency. Not legal advice. · <a href="privacy.html">Privacy</a> · Contact: <span data-contact>see privacy notice</span>
+  </footer>
+
+  <script>
+    (function () {
+      var cfg = window.CHECKDUE_CONFIG || {};
+      var form = document.getElementById("waitlist");
+      var msg = document.getElementById("wl-msg");
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        if (!cfg.waitlistEndpoint) {
+          msg.textContent = "The waitlist isn't connected yet. Please check back soon.";
+          return;
+        }
+        var data = { email: form.email.value, properties: form.properties.value, consent: "yes", source: "checkdue-landing" };
+        msg.textContent = "Sending…";
+        fetch(cfg.waitlistEndpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Accept": "application/json" },
+          body: JSON.stringify(data)
+        }).then(function (r) {
+          if (!r.ok) throw new Error(r.status);
+          msg.textContent = "Thanks, you're on the list.";
+          form.reset();
+          checkdueEvent("waitlist-joined");
+        }).catch(function () {
+          msg.textContent = "That didn't go through. Please try again.";
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

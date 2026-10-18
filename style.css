@@ -1,0 +1,92 @@
+:root {
+  --bg: #f7f7f4;
+  --surface: #ffffff;
+  --text: #1c1d1f;
+  --muted: #5c6066;
+  --border: #dddcd6;
+  --accent: #1f5f4a;
+  --accent-text: #ffffff;
+  --danger: #a3261b;
+  --danger-bg: #fbe9e7;
+  --warn: #8a5a00;
+  --warn-bg: #fdf2dc;
+  --ok: #1f6b3a;
+  --ok-bg: #e5f3e9;
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141514;
+    --surface: #1d1f1e;
+    --text: #ecebe6;
+    --muted: #a3a6a2;
+    --border: #333634;
+    --accent: #6fc3a2;
+    --accent-text: #0f1a15;
+    --danger: #ff9b8f;
+    --danger-bg: #3a1d1a;
+    --warn: #f3c46b;
+    --warn-bg: #362a12;
+    --ok: #8fd6a6;
+    --ok-bg: #16301f;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+a { color: var(--accent); }
+.wrap { max-width: 920px; margin: 0 auto; padding: 0 16px; }
+header.top { border-bottom: 1px solid var(--border); background: var(--surface); }
+header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 56px; }
+.brand { font-weight: 700; text-decoration: none; color: var(--text); }
+.brand span { color: var(--accent); }
+nav a { margin-left: 16px; text-decoration: none; }
+h1 { font-size: clamp(28px, 5vw, 44px); line-height: 1.15; margin: 48px 0 12px; }
+h2 { font-size: 24px; margin: 40px 0 12px; }
+h3 { font-size: 18px; margin: 0 0 8px; }
+.lead { font-size: 19px; color: var(--muted); max-width: 640px; }
+.btn {
+  display: inline-block; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-text);
+  padding: 10px 18px; border-radius: var(--radius); font: inherit; font-weight: 600; cursor: pointer; text-decoration: none;
+}
+.btn.secondary { background: transparent; color: var(--accent); }
+.btn.small { padding: 6px 12px; font-size: 14px; }
+.btn[disabled] { opacity: .5; cursor: not-allowed; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+.price { font-size: 32px; font-weight: 700; }
+.muted { color: var(--muted); }
+.small { font-size: 14px; }
+ul.ticks { padding-left: 20px; }
+footer { margin: 64px 0 32px; padding-top: 16px; border-top: 1px solid var(--border); }
+label { display: block; font-weight: 600; font-size: 14px; margin: 12px 0 4px; }
+input, textarea, select {
+  width: 100%; padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--bg); color: var(--text); font: inherit;
+}
+input[type=checkbox] { width: auto; margin-right: 8px; }
+.check-label { display: flex; align-items: flex-start; font-weight: 400; }
+fieldset { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 16px 16px; margin: 16px 0 0; }
+legend { font-weight: 700; padding: 0 6px; }
+.badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+.badge.overdue { background: var(--danger-bg); color: var(--danger); }
+.badge.soon { background: var(--warn-bg); color: var(--warn); }
+.badge.ok { background: var(--ok-bg); color: var(--ok); }
+.badge.na { background: var(--bg); color: var(--muted); border: 1px solid var(--border); }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.table-scroll { overflow-x: auto; }
+.notice { padding: 12px 16px; border-radius: var(--radius); background: var(--warn-bg); color: var(--warn); }
+.hidden { display: none !important; }
+dialog { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); width: min(640px, calc(100vw - 32px)); padding: 20px; }
+dialog::backdrop { background: rgba(0,0,0,.45); }
+@media print {
+  header.top, footer, .no-print, nav { display: none !important; }
+  body { background: #fff; color: #000; }
+  .card { border: 1px solid #999; break-inside: avoid; }
+}
